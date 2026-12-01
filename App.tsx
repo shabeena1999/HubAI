@@ -1,195 +1,193 @@
-import { useCallback, useEffect, useState } from 'react';
-import { MessageCircle, Bell, Camera, GraduationCap, Settings as SettingsIcon, Droplets, Utensils, Star, X, Timer } from 'lucide-react';
-import { t, isRTL, type LangCode } from '@/lib/i18n';
-import { speechSupported, useSpeech } from '@/lib/speech';
-import ChatScreen from '@/screens/ChatScreen';
-import RemindersScreen from '@/screens/RemindersScreen';
-import CameraScreen from '@/screens/CameraScreen';
-import GuidesScreen from '@/screens/GuidesScreen';
-import SettingsScreen from '@/screens/SettingsScreen';
-import type { Reminder } from '@/lib/supabase';
+import { useState } from 'react';
+import {
+  Send, Plus, Menu, X, Globe, Sparkles,
+  MessageCircle, Mic, Bot, User
+} from 'lucide-react';
 
-type Tab = 'chat' | 'reminders' | 'camera' | 'guides' | 'settings';
+type Message = {
+  role: 'user' | 'assistant';
+  content: string;
+};
 
-function detectLang(): LangCode {
-  const nav = navigator.language.slice(0, 2);
-  const supported: LangCode[] = ['en', 'es', 'hi', 'ar', 'fr', 'pt', 'zh', 'sw', 'bn', 'ru'];
-  return (supported.find((s) => s === nav) ?? 'en') as LangCode;
-}
-
-function loadLang(): LangCode {
-  try {
-    const saved = localStorage.getItem('hubai-lang') as LangCode | null;
-    if (saved) return saved;
-  } catch {
-    /* ignore */
-  }
-  return detectLang();
-}
-
-function loadSpeak(): boolean {
-  try {
-    return localStorage.getItem('hubai-speak') !== '0';
-  } catch {
-    return true;
-  }
-}
+const languages = [
+  'English', 'తెలుగు', 'हिन्दी', 'اردو',
+  'العربية', 'Français', 'Español', '中文'
+];
 
 export default function App() {
-  const [lang, setLang] = useState<LangCode>(loadLang);
-  const [speakAnswers, setSpeakAnswers] = useState<boolean>(loadSpeak);
-  const [tab, setTab] = useState<Tab>('chat');
-  const [alert, setAlert] = useState<Reminder | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const { speak } = useSpeech(lang);
-  const dict = t(lang);
-  const rtl = isRTL(lang);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [prompt, setPrompt] = useState('');
+  const [language, setLanguage] = useState('English');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    document.documentElement.dir = rtl ? 'rtl' : 'ltr';
-    document.documentElement.lang = lang;
-  }, [lang, rtl]);
+  function newChat() {
+    setMessages([]);
+    setPrompt('');
+  }
 
-  const updateLang = (l: LangCode) => {
-    setLang(l);
-    try {
-      localStorage.setItem('hubai-lang', l);
-    } catch {
-      /* ignore */
-    }
-  };
+  function sendMessage() {
+    const question = prompt.trim();
+    if (!question || loading) return;
 
-  const updateSpeak = (v: boolean) => {
-    setSpeakAnswers(v);
-    try {
-      localStorage.setItem('hubai-speak', v ? '1' : '0');
-    } catch {
-      /* ignore */
-    }
-  };
+    setMessages(previous => [
+      ...previous,
+      { role: 'user', content: question }
+    ]);
+    setPrompt('');
+    setLoading(true);
 
-  const handleFired = useCallback(
-    (r: Reminder) => {
-      setAlert(r);
-      setRefreshKey((k) => k + 1);
-      const body =
-        r.type === 'water'
-          ? dict.reminders.alertBody
-          : r.type === 'meal'
-            ? dict.reminders.alertBodyMeal
-            : `${dict.reminders.alertBodyCustom}: ${r.title}`;
-      if (speakAnswers) speak(`${dict.reminders.alertTitle}. ${body}`);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-
-  const tabs: { id: Tab; icon: typeof MessageCircle; label: string }[] = [
-    { id: 'chat', icon: MessageCircle, label: dict.nav.chat },
-    { id: 'reminders', icon: Bell, label: dict.nav.reminders },
-    { id: 'camera', icon: Camera, label: dict.nav.camera },
-    { id: 'guides', icon: GraduationCap, label: dict.nav.guides },
-    { id: 'settings', icon: SettingsIcon, label: dict.nav.settings },
-  ];
-
-  const alertIcon =
-    alert?.type === 'water' ? (
-      <Droplets className="w-10 h-10 text-sky-600" />
-    ) : alert?.type === 'meal' ? (
-      <Utensils className="w-10 h-10 text-amber-600" />
-    ) : (
-      <Star className="w-10 h-10 text-teal-600" />
-    );
-
-  const alertBody =
-    alert?.type === 'water'
-      ? dict.reminders.alertBody
-      : alert?.type === 'meal'
-        ? dict.reminders.alertBodyMeal
-        : `${dict.reminders.alertBodyCustom}: ${alert?.title ?? ''}`;
+    // AI connection will be added in the next stage.
+    setMessages(previous => [
+      ...previous,
+      {
+        role: 'assistant',
+        content: 'Welcome to HubAI! Your AI assistant interface is ready. AI connection is coming next.'
+      }
+    ]);
+    setLoading(false);
+  }
 
   return (
-    <div dir={rtl ? 'rtl' : 'ltr'} className="h-dvh flex flex-col bg-gradient-to-b from-teal-50 via-slate-50 to-white text-slate-900">
-      <header className="shrink-0 px-4 pt-4 pb-2 text-center">
-        <h1 className="text-xl font-bold text-teal-800 tracking-tight">{dict.appName}</h1>
-        <p className="text-xs text-slate-500 mt-0.5">{dict.tagline}</p>
-      </header>
-
-      <main className="flex-1 min-h-0">
-        {tab === 'chat' && <ChatScreen lang={lang} speakAnswers={speakAnswers} />}
-        {tab === 'reminders' && (
-          <RemindersScreen lang={lang} onFired={handleFired} refreshKey={refreshKey} />
-        )}
-        {tab === 'camera' && (
-          <CameraScreen lang={lang} onSpeak={(text) => speakAnswers && speak(text)} />
-        )}
-        {tab === 'guides' && <GuidesScreen lang={lang} />}
-        {tab === 'settings' && (
-          <SettingsScreen
-            lang={lang}
-            setLang={updateLang}
-            speakAnswers={speakAnswers}
-            setSpeakAnswers={updateSpeak}
-            voiceAvailable={speechSupported()}
-          />
-        )}
-      </main>
-
-      {alert && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 pb-24" role="alertdialog" aria-label={dict.reminders.alertTitle}>
-          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 text-center animate-[slideUp_0.25s_ease]">
-            <div className="mx-auto w-20 h-20 rounded-full bg-teal-50 flex items-center justify-center mb-4">
-              {alertIcon}
+    <div className="min-h-screen bg-slate-950 text-white flex">
+      <aside className={`${menuOpen ? 'flex' : 'hidden'} md:flex fixed md:static z-20 inset-y-0 left-0 w-72 bg-slate-900 border-r border-slate-800 p-5 flex-col`}>
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center">
+              <Sparkles className="text-white" />
             </div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">{dict.reminders.alertTitle}</p>
-            <p className="text-xl font-bold text-slate-900 mt-1">{alert.title}</p>
-            <p className="text-slate-600 mt-1">{alertBody}</p>
-            <div className="mt-6 flex gap-3">
-              <button
-                onClick={() => setAlert(null)}
-                className="flex-1 h-14 rounded-2xl bg-teal-600 text-white font-semibold text-base active:scale-95 transition flex items-center justify-center gap-2"
-              >
-                <X className="w-5 h-5" />
-                {dict.reminders.dismiss}
-              </button>
-              <button
-                onClick={() => {
-                  setAlert(null);
-                  setRefreshKey((k) => k + 1);
-                }}
-                className="flex-1 h-14 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-base active:scale-95 transition flex items-center justify-center gap-2"
-              >
-                <Timer className="w-5 h-5" />
-                {dict.reminders.snooze}
-              </button>
-            </div>
+            <span className="text-2xl font-bold">HubAI</span>
           </div>
+          <button onClick={() => setMenuOpen(false)} className="md:hidden">
+            <X />
+          </button>
         </div>
-      )}
 
-      <nav className="shrink-0 bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
-        <div className="flex">
-          {tabs.map(({ id, icon: Icon, label }) => (
-            <button
-              key={id}
-              onClick={() => setTab(id)}
-              aria-current={tab === id ? 'page' : undefined}
-              className={`flex-1 flex flex-col items-center gap-0.5 pt-2 pb-2 min-h-[64px] transition-colors ${
-                tab === id ? 'text-teal-700' : 'text-slate-400'
-              }`}
-            >
-              <span
-                className={`w-12 h-8 rounded-full flex items-center justify-center transition-colors ${
-                  tab === id ? 'bg-teal-50' : ''
-                }`}
-              >
-                <Icon className="w-6 h-6" />
-              </span>
-              <span className="text-[11px] font-medium">{label}</span>
-            </button>
-          ))}
+        <button onClick={newChat} className="flex items-center gap-3 w-full p-3 rounded-xl bg-blue-600 hover:bg-blue-500">
+          <Plus size={20} /> New Chat
+        </button>
+
+        <div className="mt-8 text-xs uppercase tracking-widest text-slate-500">
+          Your workspace
         </div>
-      </nav>
+        <div className="mt-4 text-sm text-slate-400">
+          <MessageCircle className="inline mr-2" size={17} />
+          Chat history
+        </div>
+
+        <div className="mt-auto text-xs text-slate-500">
+          One AI. Every Language. Everyone.
+        </div>
+      </aside>
+
+      <main className="flex-1 flex flex-col min-h-screen">
+        <header className="h-16 border-b border-slate-800 flex items-center justify-between px-5">
+          <div className="flex items-center gap-3">
+            <button className="md:hidden" onClick={() => setMenuOpen(true)}>
+              <Menu />
+            </button>
+            <span className="font-semibold">HubAI Assistant</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-sm">
+            <Globe size={18} className="text-cyan-400" />
+            <select
+              value={language}
+              onChange={e => setLanguage(e.target.value)}
+              className="bg-slate-900 border border-slate-700 rounded-lg p-2"
+            >
+              {languages.map(lang => (
+                <option key={lang}>{lang}</option>
+              ))}
+            </select>
+          </div>
+        </header>
+
+        <section className="flex-1 overflow-y-auto p-5">
+          {messages.length === 0 ? (
+            <div className="min-h-[65vh] flex flex-col items-center justify-center text-center">
+              <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-xl shadow-blue-900/40">
+                <Bot size={42} />
+              </div>
+
+              <h1 className="text-4xl md:text-5xl font-bold mt-7">
+                Welcome to <span className="text-cyan-400">HubAI</span>
+              </h1>
+
+              <p className="text-slate-400 mt-4 max-w-lg">
+                One AI. Every Language. Everyone.
+                Your world of possibilities starts here.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-10 w-full max-w-xl">
+                {[
+                  'Explain something to me',
+                  'Help me learn a new skill',
+                  'Write something for me',
+                  'Translate into another language'
+                ].map(item => (
+                  <button
+                    key={item}
+                    onClick={() => setPrompt(item)}
+                    className="text-left p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-sm"
+                  >
+                    <Sparkles size={17} className="text-cyan-400 mb-2" />
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="max-w-3xl mx-auto space-y-6 py-6">
+              {messages.map((message, index) => (
+                <div key={index} className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  {message.role === 'assistant' && (
+                    <div className="w-9 h-9 shrink-0 rounded-xl bg-blue-600 flex items-center justify-center">
+                      <Bot size={20} />
+                    </div>
+                  )}
+                  <div className={`max-w-[85%] rounded-2xl p-4 whitespace-pre-wrap ${message.role === 'user' ? 'bg-blue-600' : 'bg-slate-900 border border-slate-800'}`}>
+                    {message.content}
+                  </div>
+                  {message.role === 'user' && (
+                    <div className="w-9 h-9 shrink-0 rounded-xl bg-slate-700 flex items-center justify-center">
+                      <User size={20} />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <div className="p-4 border-t border-slate-800">
+          <div className="max-w-3xl mx-auto flex items-end gap-2 bg-slate-900 border border-slate-700 rounded-2xl p-2">
+            <textarea
+              value={prompt}
+              onChange={e => setPrompt(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  sendMessage();
+                }
+              }}
+              placeholder="Message HubAI..."
+              rows={1}
+              className="flex-1 bg-transparent outline-none resize-none p-3 text-white placeholder:text-slate-500"
+            />
+            <button
+              onClick={sendMessage}
+              disabled={!prompt.trim() || loading}
+              className="w-11 h-11 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 flex items-center justify-center"
+            >
+              <Send size={20} />
+            </button>
+          </div>
+          <p className="text-center text-xs text-slate-600 mt-3">
+            HubAI is a developing platform. AI responses require an AI connection.
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

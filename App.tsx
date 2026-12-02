@@ -29,11 +29,7 @@ export default function App() {
  async function sendMessage() {
   const question = prompt.trim();
   if (!question || loading) return;
-   setMessages(previous => [
-  ...previous,
-  { role: 'user', content: question }
-]);
-setPrompt('');
+   
 setLoading(true);
   try {
     const response = await fetch('/api/chat', {

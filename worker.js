@@ -7,7 +7,10 @@ export default {
         const { message } = await request.json();
 
         if (!message) {
-          return Response.json({ error: "Message is required" }, { status: 400 });
+          return Response.json(
+            { error: "Message is required" },
+            { status: 400 }
+          );
         }
 
         const response = await fetch(
@@ -37,9 +40,14 @@ export default {
           ?.map(part => part.text || "")
           .join("");
 
-        return Response.json({ reply: reply || "No response received" });
+        return Response.json({
+          reply: reply || "No response received"
+        });
       } catch (error) {
-        return Response.json({ error: "Request failed" }, { status: 500 });
+        return Response.json(
+          { error: "Request failed" },
+          { status: 500 }
+        );
       }
     }
 

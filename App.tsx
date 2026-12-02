@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Send, Plus, Menu, X, Globe, Sparkles,
-  MessageCircle, Mic, Bot, User
+  MessageCircle, Bot, User
 } from 'lucide-react';
 
 type Message = {
@@ -26,70 +26,53 @@ export default function App() {
     setPrompt('');
   }
 
- async function sendMessage() {
-  const question = prompt.trim();
-  } finally {
-    setLoading(false);
-  }
-}
-
-return (
-   
-setLoading(true);
-  try {
-    const response = await fetch('/api/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ message: question })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Gemini connection failed');
-    }
-
-    setMessages(previous => [
-      ...previous,
-      {
-        role: 'assistant',
-        content: data.reply
-      }
-    ]);
-  } catch (error) {
-    setMessages(previous => [
-      ...previous,
-      {
-        role: 'assistant',
-        content: error instanceof Error
-          ? error.message
-          : 'Something went wrong.'
-      }
-    ]);
-  } finally {
-    setLoading(false);
-  }
-}
+  async function sendMessage() {
     const question = prompt.trim();
     if (!question || loading) return;
+
     setMessages(previous => [
       ...previous,
       { role: 'user', content: question }
     ]);
+
     setPrompt('');
     setLoading(true);
 
-    // AI connection will be added in the next stage.
-    setMessages(previous => [
-      ...previous,
-      {
-        role: 'assistant',
-        content: 'Welcome to HubAI! Your AI assistant interface is ready. AI connection is coming next.'
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ message: question })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Gemini connection failed');
       }
-    ]);
-    setLoading(false);
+
+      setMessages(previous => [
+        ...previous,
+        {
+          role: 'assistant',
+          content: data.reply
+        }
+      ]);
+    } catch (error) {
+      setMessages(previous => [
+        ...previous,
+        {
+          role: 'assistant',
+          content: error instanceof Error
+            ? error.message
+            : 'Something went wrong.'
+        }
+      ]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -200,6 +183,9 @@ setLoading(true);
                   )}
                 </div>
               ))}
+              {loading && (
+                <p className="text-sm text-slate-400">HubAI is thinking...</p>
+              )}
             </div>
           )}
         </section>
@@ -228,7 +214,7 @@ setLoading(true);
             </button>
           </div>
           <p className="text-center text-xs text-slate-600 mt-3">
-            HubAI is a developing platform. AI responses require an AI connection.
+            HubAI uses Gemini for AI responses.
           </p>
         </div>
       </main>

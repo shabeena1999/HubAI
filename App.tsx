@@ -74,7 +74,6 @@ setLoading(true);
 }
     const question = prompt.trim();
     if (!question || loading) return;
-
     setMessages(previous => [
       ...previous,
       { role: 'user', content: question }

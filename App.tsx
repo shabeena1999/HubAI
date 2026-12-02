@@ -26,7 +26,51 @@ export default function App() {
     setPrompt('');
   }
 
-  function sendMessage() {
+ async function sendMessage() {
+  const question = prompt.trim();
+  if (!question || loading) return;
+   setMessages(previous => [
+  ...previous,
+  { role: 'user', content: question }
+]);
+setPrompt('');
+setLoading(true);
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ message: question })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Gemini connection failed');
+    }
+
+    setMessages(previous => [
+      ...previous,
+      {
+        role: 'assistant',
+        content: data.reply
+      }
+    ]);
+  } catch (error) {
+    setMessages(previous => [
+      ...previous,
+      {
+        role: 'assistant',
+        content: error instanceof Error
+          ? error.message
+          : 'Something went wrong.'
+      }
+    ]);
+  } finally {
+    setLoading(false);
+  }
+}
     const question = prompt.trim();
     if (!question || loading) return;
 

@@ -28,7 +28,12 @@ export default function App() {
 
  async function sendMessage() {
   const question = prompt.trim();
-  if (!question || loading) return;
+  } finally {
+    setLoading(false);
+  }
+}
+
+return (
    
 setLoading(true);
   try {

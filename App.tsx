@@ -39,7 +39,7 @@ export default function App() {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/chat', {
+      const response = await fetch('https://hubai.jabisk969.workers.dev/api/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

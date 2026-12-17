@@ -31,7 +31,7 @@ export default {
         throw new Error("Gemini API key is missing");
       }
 
-      const { message } = await request.json();
+     const { message, imageBase64, mimeType } = await request.json();
 
       if (!message) {
         throw new Error("Message is empty");

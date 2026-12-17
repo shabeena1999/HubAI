@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Send, Plus, Menu, X, Globe, Sparkles,
-  MessageCircle, Bot, User
+  MessageCircle, Bot, User, Mic, Volume2, VolumeX
 } from 'lucide-react';
 
 type Message = {
@@ -14,16 +14,75 @@ const languages = [
   'العربية', 'Français', 'Español', '中文'
 ];
 
+const languageCodes: Record<string, string> = {
+  English: 'en-US',
+  తెలుగు: 'te-IN',
+  हिन्दी: 'hi-IN',
+  اردو: 'ur-PK',
+  العربية: 'ar-SA',
+  Français: 'fr-FR',
+  Español: 'es-ES',
+  中文: 'zh-CN'
+};
+
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState('');
   const [language, setLanguage] = useState('English');
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceReply, setVoiceReply] = useState(true);
 
   function newChat() {
+    window.speechSynthesis?.cancel();
     setMessages([]);
     setPrompt('');
+  }
+
+  function speak(text: string) {
+    if (!voiceReply || !('speechSynthesis' in window)) return;
+
+    window.speechSynthesis.cancel();
+
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = languageCodes[language] || 'en-US';
+    speech.rate = 0.9;
+
+    window.speechSynthesis.speak(speech);
+  }
+
+  function startListening() {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert('Voice input is not supported in this browser. Please try Chrome.');
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = languageCodes[language] || 'en-US';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => setListening(true);
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setPrompt(transcript);
+    };
+
+    recognition.onerror = () => {
+      setListening(false);
+      alert('Microphone problem. Please check microphone permission.');
+    };
+
+    recognition.onend = () => setListening(false);
+
+    recognition.start();
   }
 
   async function sendMessage() {
@@ -39,13 +98,18 @@ export default function App() {
     setLoading(true);
 
     try {
-      const response = await fetch('https://hubai.jabisk969.workers.dev/api/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ message: question })
-      });
+      const response = await fetch(
+        'https://hubai.jabisk969.workers.dev/api/chat',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            message: `Please reply in ${language}. User message: ${question}`
+          })
+        }
+      );
 
       const data = await response.json();
 
@@ -53,13 +117,18 @@ export default function App() {
         throw new Error(data.error || 'Gemini connection failed');
       }
 
+      const answer = data.reply || 'No response received';
+
       setMessages(previous => [
         ...previous,
         {
           role: 'assistant',
-          content: data.reply
+          content: answer
         }
       ]);
+
+      speak(answer);
+
     } catch (error) {
       setMessages(previous => [
         ...previous,
@@ -77,7 +146,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white flex">
+
       <aside className={`${menuOpen ? 'flex' : 'hidden'} md:flex fixed md:static z-20 inset-y-0 left-0 w-72 bg-slate-900 border-r border-slate-800 p-5 flex-col`}>
+
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center">
@@ -85,6 +156,7 @@ export default function App() {
             </div>
             <span className="text-2xl font-bold">HubAI</span>
           </div>
+
           <button onClick={() => setMenuOpen(false)} className="md:hidden">
             <X />
           </button>
@@ -97,6 +169,7 @@ export default function App() {
         <div className="mt-8 text-xs uppercase tracking-widest text-slate-500">
           Your workspace
         </div>
+
         <div className="mt-4 text-sm text-slate-400">
           <MessageCircle className="inline mr-2" size={17} />
           Chat history
@@ -108,7 +181,9 @@ export default function App() {
       </aside>
 
       <main className="flex-1 flex flex-col min-h-screen">
+
         <header className="h-16 border-b border-slate-800 flex items-center justify-between px-5">
+
           <div className="flex items-center gap-3">
             <button className="md:hidden" onClick={() => setMenuOpen(true)}>
               <Menu />
@@ -118,9 +193,13 @@ export default function App() {
 
           <div className="flex items-center gap-2 text-sm">
             <Globe size={18} className="text-cyan-400" />
+
             <select
               value={language}
-              onChange={e => setLanguage(e.target.value)}
+              onChange={e => {
+                setLanguage(e.target.value);
+                window.speechSynthesis?.cancel();
+              }}
               className="bg-slate-900 border border-slate-700 rounded-lg p-2"
             >
               {languages.map(lang => (
@@ -131,8 +210,11 @@ export default function App() {
         </header>
 
         <section className="flex-1 overflow-y-auto p-5">
+
           {messages.length === 0 ? (
+
             <div className="min-h-[65vh] flex flex-col items-center justify-center text-center">
+
               <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-xl shadow-blue-900/40">
                 <Bot size={42} />
               </div>
@@ -147,6 +229,7 @@ export default function App() {
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-10 w-full max-w-xl">
+
                 {[
                   'Explain something to me',
                   'Help me learn a new skill',
@@ -162,36 +245,54 @@ export default function App() {
                     {item}
                   </button>
                 ))}
+
               </div>
             </div>
+
           ) : (
+
             <div className="max-w-3xl mx-auto space-y-6 py-6">
+
               {messages.map((message, index) => (
-                <div key={index} className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+
+                <div
+                  key={index}
+                  className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+
                   {message.role === 'assistant' && (
                     <div className="w-9 h-9 shrink-0 rounded-xl bg-blue-600 flex items-center justify-center">
                       <Bot size={20} />
                     </div>
                   )}
+
                   <div className={`max-w-[85%] rounded-2xl p-4 whitespace-pre-wrap ${message.role === 'user' ? 'bg-blue-600' : 'bg-slate-900 border border-slate-800'}`}>
                     {message.content}
                   </div>
+
                   {message.role === 'user' && (
                     <div className="w-9 h-9 shrink-0 rounded-xl bg-slate-700 flex items-center justify-center">
                       <User size={20} />
                     </div>
                   )}
+
                 </div>
               ))}
+
               {loading && (
-                <p className="text-sm text-slate-400">HubAI is thinking...</p>
+                <p className="text-sm text-slate-400">
+                  HubAI is thinking...
+                </p>
               )}
+
             </div>
           )}
         </section>
 
         <div className="p-4 border-t border-slate-800">
+
           <div className="max-w-3xl mx-auto flex items-end gap-2 bg-slate-900 border border-slate-700 rounded-2xl p-2">
+
             <textarea
               value={prompt}
               onChange={e => setPrompt(e.target.value)}
@@ -203,19 +304,40 @@ export default function App() {
               }}
               placeholder="Message HubAI..."
               rows={1}
-              className="flex-1 bg-transparent outline-none resize-none p-3 text-white placeholder:text-slate-500"
+              className="flex-1 min-w-0 bg-transparent outline-none resize-none p-3 text-white placeholder:text-slate-500"
             />
+
+            <button
+              onClick={startListening}
+              disabled={listening || loading}
+              title="Speak to HubAI"
+              className={`w-11 h-11 shrink-0 rounded-xl flex items-center justify-center ${listening ? 'bg-red-600' : 'bg-slate-700 hover:bg-slate-600'}`}
+            >
+              <Mic size={20} />
+            </button>
+
+            <button
+              onClick={() => setVoiceReply(!voiceReply)}
+              title={voiceReply ? 'Turn voice off' : 'Turn voice on'}
+              className="w-11 h-11 shrink-0 rounded-xl bg-slate-700 hover:bg-slate-600 flex items-center justify-center"
+            >
+              {voiceReply ? <Volume2 size={20} /> : <VolumeX size={20} />}
+            </button>
+
             <button
               onClick={sendMessage}
               disabled={!prompt.trim() || loading}
-              className="w-11 h-11 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 flex items-center justify-center"
+              className="w-11 h-11 shrink-0 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 flex items-center justify-center"
             >
               <Send size={20} />
             </button>
+
           </div>
+
           <p className="text-center text-xs text-slate-600 mt-3">
             HubAI uses Gemini for AI responses.
           </p>
+
         </div>
       </main>
     </div>

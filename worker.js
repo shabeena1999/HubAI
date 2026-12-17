@@ -6,6 +6,22 @@ export default {
       "Access-Control-Allow-Headers": "Content-Type"
     };
 
+    const jsonResponse = (data, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json"
+        }
+      });
+
+    const url = new URL(request.url);
+
+    if (url.pathname !== "/api/chat") {
+      if (env.ASSETS) return env.ASSETS.fetch(request);
+      return new Response("HubAI API is ready");
+    }
+
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -14,16 +30,7 @@ export default {
     }
 
     if (request.method !== "POST") {
-      return new Response(
-        JSON.stringify({ error: "Method not allowed" }),
-        {
-          status: 405,
-          headers: {
-            ...corsHeaders,
-            "Content-Type": "application/json"
-          }
-        }
-      );
+      return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
     try {
@@ -31,31 +38,37 @@ export default {
         throw new Error("Gemini API key is missing");
       }
 
-     const { message, imageBase64, mimeType } = await request.json();
+      const { message, imageBase64, mimeType } = await request.json();
 
-      if (!message) {
-        throw new Error("Message is empty");
+      if ((!message || !message.trim()) && !imageBase64) {
+        throw new Error("Message or image is required");
       }
 
-      const apiUrl =
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+      const parts = [];
+
+      if (message) {
+        parts.push({ text: message });
+      }
+
+      if (imageBase64) {
+        parts.push({
+          inline_data: {
+            mime_type: mimeType || "image/jpeg",
+            data: imageBase64
+          }
+        });
+      }
 
       const response = await fetch(
-        `${apiUrl}?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY
           },
           body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  { text: message }
-                ]
-              }
-            ]
+            contents: [{ role: "user", parts }]
           })
         }
       );
@@ -63,18 +76,9 @@ export default {
       const data = await response.json();
 
       if (!response.ok) {
-        return new Response(
-          JSON.stringify({
-            error: data.error?.message || "Gemini API error"
-          }),
-          {
-            status: response.status,
-            headers: {
-              ...corsHeaders,
-              "Content-Type": "application/json"
-            }
-          }
-        );
+        return jsonResponse({
+          error: data.error?.message || "Gemini API error"
+        }, response.status);
       }
 
       const reply =
@@ -82,29 +86,12 @@ export default {
           ?.map(part => part.text || "")
           .join("") || "No response from Gemini.";
 
-      return new Response(
-        JSON.stringify({ reply }),
-        {
-          headers: {
-            ...corsHeaders,
-            "Content-Type": "application/json"
-          }
-        }
-      );
+      return jsonResponse({ reply });
 
     } catch (error) {
-      return new Response(
-        JSON.stringify({
-          error: error.message || "Something went wrong"
-        }),
-        {
-          status: 500,
-          headers: {
-            ...corsHeaders,
-            "Content-Type": "application/json"
-          }
-        }
-      );
+      return jsonResponse({
+        error: error.message || "Something went wrong"
+      }, 500);
     }
   }
 };

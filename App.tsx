@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
   Send, Plus, Menu, X, Globe, Sparkles,
-  MessageCircle, Bot, User, Mic, Volume2, VolumeX
+  MessageCircle, Bot, User, Mic, Volume2,
+  VolumeX, Camera, Image as ImageIcon
 } from 'lucide-react';
 
 type Message = {
   role: 'user' | 'assistant';
   content: string;
+  image?: string;
 };
 
 const languages = [
@@ -33,11 +35,16 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceReply, setVoiceReply] = useState(true);
+  const [photo, setPhoto] = useState('');
+  const [photoType, setPhotoType] = useState('image/jpeg');
+
+  const fileInput = useRef<HTMLInputElement>(null);
 
   function newChat() {
     window.speechSynthesis?.cancel();
     setMessages([]);
     setPrompt('');
+    setPhoto('');
   }
 
   function speak(text: string) {
@@ -48,7 +55,6 @@ export default function App() {
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = languageCodes[language] || 'en-US';
     speech.rate = 0.9;
-
     window.speechSynthesis.speak(speech);
   }
 
@@ -58,12 +64,11 @@ export default function App() {
       (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      alert('Voice input is not supported in this browser. Please try Chrome.');
+      alert('Voice input is not supported. Please try Chrome.');
       return;
     }
 
     const recognition = new SpeechRecognition();
-
     recognition.lang = languageCodes[language] || 'en-US';
     recognition.continuous = false;
     recognition.interimResults = false;
@@ -71,30 +76,71 @@ export default function App() {
     recognition.onstart = () => setListening(true);
 
     recognition.onresult = (event: any) => {
-      const transcript = event.results[0][0].transcript;
-      setPrompt(transcript);
+      setPrompt(event.results[0][0].transcript);
     };
 
     recognition.onerror = () => {
       setListening(false);
-      alert('Microphone problem. Please check microphone permission.');
+      alert('Please check microphone permission.');
     };
 
     recognition.onend = () => setListening(false);
-
     recognition.start();
+  }
+
+  function handlePhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image.');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Please choose a photo smaller than 5 MB.');
+      event.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const result = reader.result as string;
+      const base64 = result.split(',')[1];
+
+      setPhoto(base64);
+      setPhotoType(file.type);
+    };
+
+    reader.onerror = () => alert('Could not read this photo.');
+
+    reader.readAsDataURL(file);
+    event.target.value = '';
   }
 
   async function sendMessage() {
     const question = prompt.trim();
-    if (!question || loading) return;
+    if ((!question && !photo) || loading) return;
+
+    const imagePreview = photo
+      ? `data:${photoType};base64,${photo}`
+      : undefined;
+
+    const userQuestion = question ||
+      'Please identify the objects in this photo and explain them.';
 
     setMessages(previous => [
       ...previous,
-      { role: 'user', content: question }
+      {
+        role: 'user',
+        content: userQuestion,
+        image: imagePreview
+      }
     ]);
 
     setPrompt('');
+    setPhoto('');
     setLoading(true);
 
     try {
@@ -106,7 +152,11 @@ export default function App() {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            message: `Please reply in ${language}. User message: ${question}`
+            message: `Please reply in ${language}. ${userQuestion}`,
+            ...(imagePreview ? {
+              imageBase64: imagePreview.split(',')[1],
+              mimeType: photoType
+            } : {})
           })
         }
       );
@@ -121,10 +171,7 @@ export default function App() {
 
       setMessages(previous => [
         ...previous,
-        {
-          role: 'assistant',
-          content: answer
-        }
+        { role: 'assistant', content: answer }
       ]);
 
       speak(answer);
@@ -183,7 +230,6 @@ export default function App() {
       <main className="flex-1 flex flex-col min-h-screen">
 
         <header className="h-16 border-b border-slate-800 flex items-center justify-between px-5">
-
           <div className="flex items-center gap-3">
             <button className="md:hidden" onClick={() => setMenuOpen(true)}>
               <Menu />
@@ -212,7 +258,6 @@ export default function App() {
         <section className="flex-1 overflow-y-auto p-5">
 
           {messages.length === 0 ? (
-
             <div className="min-h-[65vh] flex flex-col items-center justify-center text-center">
 
               <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-xl shadow-blue-900/40">
@@ -229,7 +274,6 @@ export default function App() {
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-10 w-full max-w-xl">
-
                 {[
                   'Explain something to me',
                   'Help me learn a new skill',
@@ -245,21 +289,15 @@ export default function App() {
                     {item}
                   </button>
                 ))}
-
               </div>
             </div>
-
           ) : (
-
             <div className="max-w-3xl mx-auto space-y-6 py-6">
-
               {messages.map((message, index) => (
-
                 <div
                   key={index}
                   className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-
                   {message.role === 'assistant' && (
                     <div className="w-9 h-9 shrink-0 rounded-xl bg-blue-600 flex items-center justify-center">
                       <Bot size={20} />
@@ -267,6 +305,13 @@ export default function App() {
                   )}
 
                   <div className={`max-w-[85%] rounded-2xl p-4 whitespace-pre-wrap ${message.role === 'user' ? 'bg-blue-600' : 'bg-slate-900 border border-slate-800'}`}>
+                    {message.image && (
+                      <img
+                        src={message.image}
+                        alt="Uploaded photo"
+                        className="max-w-full max-h-64 rounded-xl mb-3"
+                      />
+                    )}
                     {message.content}
                   </div>
 
@@ -275,7 +320,6 @@ export default function App() {
                       <User size={20} />
                     </div>
                   )}
-
                 </div>
               ))}
 
@@ -284,14 +328,48 @@ export default function App() {
                   HubAI is thinking...
                 </p>
               )}
-
             </div>
           )}
         </section>
 
         <div className="p-4 border-t border-slate-800">
 
+          {photo && (
+            <div className="max-w-3xl mx-auto mb-3 flex items-center gap-3">
+              <img
+                src={`data:${photoType};base64,${photo}`}
+                alt="Selected photo"
+                className="w-20 h-20 object-cover rounded-xl"
+              />
+              <span className="text-sm text-slate-300">Photo ready</span>
+              <button
+                onClick={() => setPhoto('')}
+                className="text-red-400 text-sm"
+              >
+                Remove
+              </button>
+            </div>
+          )}
+
           <div className="max-w-3xl mx-auto flex items-end gap-2 bg-slate-900 border border-slate-700 rounded-2xl p-2">
+
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handlePhoto}
+              className="hidden"
+            />
+
+            <button
+              onClick={() => fileInput.current?.click()}
+              disabled={loading}
+              title="Take or choose a photo"
+              className="w-11 h-11 shrink-0 rounded-xl bg-slate-700 hover:bg-slate-600 flex items-center justify-center"
+            >
+              <Camera size={20} />
+            </button>
 
             <textarea
               value={prompt}
@@ -326,7 +404,7 @@ export default function App() {
 
             <button
               onClick={sendMessage}
-              disabled={!prompt.trim() || loading}
+              disabled={(!prompt.trim() && !photo) || loading}
               className="w-11 h-11 shrink-0 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 flex items-center justify-center"
             >
               <Send size={20} />
@@ -337,7 +415,6 @@ export default function App() {
           <p className="text-center text-xs text-slate-600 mt-3">
             HubAI uses Gemini for AI responses.
           </p>
-
         </div>
       </main>
     </div>

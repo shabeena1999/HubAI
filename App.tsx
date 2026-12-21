@@ -2,13 +2,19 @@ import { useState, useRef, useEffect } from 'react';
 import {
   Send, Plus, Menu, X, Globe, Sparkles,
   MessageCircle, Bot, User, Mic, Volume2,
-  VolumeX, Camera, Image as ImageIcon
+  VolumeX, Camera
 } from 'lucide-react';
 
 type Message = {
   role: 'user' | 'assistant';
   content: string;
   image?: string;
+};
+
+type Chat = {
+  id: string;
+  title: string;
+  messages: Message[];
 };
 
 const languages = [
@@ -27,19 +33,27 @@ const languageCodes: Record<string, string> = {
   中文: 'zh-CN'
 };
 
-export default function App() {
- const [messages, setMessages] = useState<Message[]>(() => {
+function loadChats(): Chat[] {
   try {
-    const saved = localStorage.getItem('hubai_messages');
-    return saved ? JSON.parse(saved) : [];
+    return JSON.parse(localStorage.getItem('hubai_chats') || '[]');
   } catch {
     return [];
   }
-});
+}
 
-useEffect(() => {
-  localStorage.setItem('hubai_messages', JSON.stringify(messages));
-}, [messages]);
+export default function App() {
+  const [chats, setChats] = useState<Chat[]>(loadChats);
+
+  const [currentChatId, setCurrentChatId] = useState<string | null>(() => {
+    const saved = loadChats();
+    return saved[0]?.id || null;
+  });
+
+  const [messages, setMessages] = useState<Message[]>(() => {
+    const saved = loadChats();
+    return saved[0]?.messages || [];
+  });
+
   const [prompt, setPrompt] = useState('');
   const [language, setLanguage] = useState('English');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -51,11 +65,48 @@ useEffect(() => {
 
   const fileInput = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    localStorage.setItem('hubai_chats', JSON.stringify(chats));
+  }, [chats]);
+
+  function saveChat(chatId: string, chatMessages: Message[]) {
+    const savedMessages = chatMessages.map(item => ({
+      role: item.role,
+      content: item.content
+    }));
+
+    const firstQuestion =
+      chatMessages.find(item => item.role === 'user')?.content ||
+      'New Chat';
+
+    const newChatData: Chat = {
+      id: chatId,
+      title: firstQuestion.slice(0, 35),
+      messages: savedMessages
+    };
+
+    setChats(previous => [
+      newChatData,
+      ...previous.filter(chat => chat.id !== chatId)
+    ]);
+  }
+
   function newChat() {
     window.speechSynthesis?.cancel();
+    setCurrentChatId(null);
     setMessages([]);
     setPrompt('');
     setPhoto('');
+    setMenuOpen(false);
+  }
+
+  function openChat(chat: Chat) {
+    window.speechSynthesis?.cancel();
+    setCurrentChatId(chat.id);
+    setMessages(chat.messages);
+    setPrompt('');
+    setPhoto('');
+    setMenuOpen(false);
   }
 
   function speak(text: string) {
@@ -66,6 +117,7 @@ useEffect(() => {
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = languageCodes[language] || 'en-US';
     speech.rate = 0.9;
+
     window.speechSynthesis.speak(speech);
   }
 
@@ -141,14 +193,20 @@ useEffect(() => {
     const userQuestion = question ||
       'Please identify the objects in this photo and explain them.';
 
-    setMessages(previous => [
-      ...previous,
-      {
-        role: 'user',
-        content: userQuestion,
-        image: imagePreview
-      }
-    ]);
+    const chatId = currentChatId || Date.now().toString();
+
+    setCurrentChatId(chatId);
+
+    const userMessage: Message = {
+      role: 'user',
+      content: userQuestion,
+      image: imagePreview
+    };
+
+    const updatedMessages = [...messages, userMessage];
+
+    setMessages(updatedMessages);
+    saveChat(chatId, updatedMessages);
 
     setPrompt('');
     setPhoto('');
@@ -163,11 +221,11 @@ useEffect(() => {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-  history: messages.map(item => ({
-    role: item.role,
-    content: item.content
-  })),
-  message: `IMPORTANT: You MUST reply ONLY in ${language} language. Do not reply in English. Use simple, natural, conversational ${language}. ${userQuestion}`,
+            history: messages.map(item => ({
+              role: item.role,
+              content: item.content
+            })),
+            message: `IMPORTANT: You MUST reply ONLY in ${language} language. Do not reply in English. Use simple, natural, conversational ${language}. ${userQuestion}`,
             ...(imagePreview ? {
               imageBase64: imagePreview.split(',')[1],
               mimeType: photoType
@@ -184,23 +242,30 @@ useEffect(() => {
 
       const answer = data.reply || 'No response received';
 
-      setMessages(previous => [
-        ...previous,
-        { role: 'assistant', content: answer }
-      ]);
+      const completedMessages = [
+        ...updatedMessages,
+        { role: 'assistant' as const, content: answer }
+      ];
+
+      setMessages(completedMessages);
+      saveChat(chatId, completedMessages);
 
       speak(answer);
 
     } catch (error) {
-      setMessages(previous => [
-        ...previous,
+      const failedMessages = [
+        ...updatedMessages,
         {
-          role: 'assistant',
+          role: 'assistant' as const,
           content: error instanceof Error
             ? error.message
             : 'Something went wrong.'
         }
-      ]);
+      ];
+
+      setMessages(failedMessages);
+      saveChat(chatId, failedMessages);
+
     } finally {
       setLoading(false);
     }
@@ -237,7 +302,24 @@ useEffect(() => {
           Chat history
         </div>
 
-        <div className="mt-auto text-xs text-slate-500">
+        <div className="mt-3 flex-1 overflow-y-auto space-y-2">
+          {chats.map(chat => (
+            <button
+              key={chat.id}
+              onClick={() => openChat(chat)}
+              className={`w-full text-left p-3 rounded-xl text-sm truncate ${
+                currentChatId === chat.id
+                  ? 'bg-slate-700 text-white'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <MessageCircle className="inline mr-2" size={15} />
+              {chat.title}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 text-xs text-slate-500">
           One AI. Every Language. Everyone.
         </div>
       </aside>

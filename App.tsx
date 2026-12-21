@@ -28,7 +28,18 @@ const languageCodes: Record<string, string> = {
 };
 
 export default function App() {
-  const [messages, setMessages] = useState<Message[]>([]);
+ const [messages, setMessages] = useState<Message[]>(() => {
+  try {
+    const saved = localStorage.getItem('hubai_messages');
+    return saved ? JSON.parse(saved) : [];
+  } catch {
+    return [];
+  }
+});
+
+useEffect(() => {
+  localStorage.setItem('hubai_messages', JSON.stringify(messages));
+}, [messages]);
   const [prompt, setPrompt] = useState('');
   const [language, setLanguage] = useState('English');
   const [menuOpen, setMenuOpen] = useState(false);

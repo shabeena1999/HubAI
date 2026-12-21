@@ -38,26 +38,50 @@ export default {
         throw new Error("Gemini API key is missing");
       }
 
-      const { message, imageBase64, mimeType } = await request.json();
+      const {
+        message,
+        imageBase64,
+        mimeType,
+        history = []
+      } = await request.json();
 
       if ((!message || !message.trim()) && !imageBase64) {
         throw new Error("Message or image is required");
       }
 
-      const parts = [];
+      const previousMessages = Array.isArray(history)
+        ? history.slice(-10)
+        : [];
+
+      const contents = previousMessages
+        .filter(item =>
+          (item.role === "user" || item.role === "assistant") &&
+          typeof item.content === "string"
+        )
+        .map(item => ({
+          role: item.role === "assistant" ? "model" : "user",
+          parts: [{ text: item.content.slice(0, 6000) }]
+        }));
+
+      const currentParts = [];
 
       if (message) {
-        parts.push({ text: message });
+        currentParts.push({ text: message });
       }
 
       if (imageBase64) {
-        parts.push({
+        currentParts.push({
           inline_data: {
             mime_type: mimeType || "image/jpeg",
             data: imageBase64
           }
         });
       }
+
+      contents.push({
+        role: "user",
+        parts: currentParts
+      });
 
       const response = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
@@ -67,9 +91,7 @@ export default {
             "Content-Type": "application/json",
             "x-goog-api-key": env.GEMINI_API_KEY
           },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts }]
-          })
+          body: JSON.stringify({ contents })
         }
       );
 

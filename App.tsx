@@ -152,7 +152,7 @@ export default function App() {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            message: `Please reply in ${language}. ${userQuestion}`,
+           message: `IMPORTANT: You MUST reply ONLY in ${language} language. Do not reply in English. Use simple, natural, conversational ${language}. ${userQuestion}`,
             ...(imagePreview ? {
               imageBase64: imagePreview.split(',')[1],
               mimeType: photoType

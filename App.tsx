@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Send, Plus, Menu, X, Globe, Sparkles,
   MessageCircle, Bot, User, Mic, Volume2,

@@ -70,19 +70,13 @@ export default function App() {
   }, [chats]);
 
   function saveChat(chatId: string, chatMessages: Message[]) {
-    const savedMessages = chatMessages.map(item => ({
-      role: item.role,
-      content: item.content
-    }));
-
-    const firstQuestion =
-      chatMessages.find(item => item.role === 'user')?.content ||
-      'New Chat';
-
     const newChatData: Chat = {
       id: chatId,
-      title: firstQuestion.slice(0, 35),
-      messages: savedMessages
+      title: (
+        chatMessages.find(item => item.role === 'user')?.content ||
+        'New Chat'
+      ).slice(0, 35),
+      messages: chatMessages
     };
 
     setChats(previous => [
@@ -272,13 +266,13 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex">
+    <div className="min-h-screen bg-[#080510] text-white flex">
 
-      <aside className={`${menuOpen ? 'flex' : 'hidden'} md:flex fixed md:static z-20 inset-y-0 left-0 w-72 bg-slate-900 border-r border-slate-800 p-5 flex-col`}>
+      <aside className={`${menuOpen ? 'flex' : 'hidden'} md:flex fixed md:static z-20 inset-y-0 left-0 w-72 bg-[#10091c] border-r border-purple-900/40 p-5 flex-col`}>
 
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-violet-800 flex items-center justify-center shadow-lg shadow-purple-900/40">
               <Sparkles className="text-white" />
             </div>
             <span className="text-2xl font-bold">HubAI</span>
@@ -289,11 +283,11 @@ export default function App() {
           </button>
         </div>
 
-        <button onClick={newChat} className="flex items-center gap-3 w-full p-3 rounded-xl bg-blue-600 hover:bg-blue-500">
+        <button onClick={newChat} className="flex items-center gap-3 w-full p-3 rounded-xl bg-purple-600 hover:bg-purple-500 transition shadow-lg shadow-purple-900/20">
           <Plus size={20} /> New Chat
         </button>
 
-        <div className="mt-8 text-xs uppercase tracking-widest text-slate-500">
+        <div className="mt-8 text-xs uppercase tracking-widest text-purple-300/50">
           Your workspace
         </div>
 
@@ -307,10 +301,10 @@ export default function App() {
             <button
               key={chat.id}
               onClick={() => openChat(chat)}
-              className={`w-full text-left p-3 rounded-xl text-sm truncate ${
+              className={`w-full text-left p-3 rounded-xl text-sm truncate transition ${
                 currentChatId === chat.id
-                  ? 'bg-slate-700 text-white'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                  ? 'bg-purple-900/50 text-white border border-purple-700/50'
+                  : 'text-slate-400 hover:bg-purple-950/50 hover:text-white'
               }`}
             >
               <MessageCircle className="inline mr-2" size={15} />
@@ -319,14 +313,14 @@ export default function App() {
           ))}
         </div>
 
-        <div className="mt-4 text-xs text-slate-500">
+        <div className="mt-4 text-xs text-purple-300/50">
           One AI. Every Language. Everyone.
         </div>
       </aside>
 
       <main className="flex-1 flex flex-col min-h-screen">
 
-        <header className="h-16 border-b border-slate-800 flex items-center justify-between px-5">
+        <header className="h-16 border-b border-purple-900/40 bg-[#0d0715] flex items-center justify-between px-5">
           <div className="flex items-center gap-3">
             <button className="md:hidden" onClick={() => setMenuOpen(true)}>
               <Menu />
@@ -335,7 +329,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 text-sm">
-            <Globe size={18} className="text-cyan-400" />
+            <Globe size={18} className="text-purple-400" />
 
             <select
               value={language}
@@ -343,7 +337,7 @@ export default function App() {
                 setLanguage(e.target.value);
                 window.speechSynthesis?.cancel();
               }}
-              className="bg-slate-900 border border-slate-700 rounded-lg p-2"
+              className="bg-[#1a1028] border border-purple-800/60 rounded-lg p-2 text-white outline-none"
             >
               {languages.map(lang => (
                 <option key={lang}>{lang}</option>
@@ -357,12 +351,12 @@ export default function App() {
           {messages.length === 0 ? (
             <div className="min-h-[65vh] flex flex-col items-center justify-center text-center">
 
-              <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-xl shadow-blue-900/40">
+              <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-purple-500 to-violet-800 flex items-center justify-center shadow-xl shadow-purple-900/40">
                 <Bot size={42} />
               </div>
 
               <h1 className="text-4xl md:text-5xl font-bold mt-7">
-                Welcome to <span className="text-cyan-400">HubAI</span>
+                Welcome to <span className="text-purple-400">HubAI</span>
               </h1>
 
               <p className="text-slate-400 mt-4 max-w-lg">
@@ -380,9 +374,9 @@ export default function App() {
                   <button
                     key={item}
                     onClick={() => setPrompt(item)}
-                    className="text-left p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-sm"
+                    className="text-left p-4 rounded-xl bg-[#140c20] border border-purple-900/40 hover:border-purple-500 transition text-sm"
                   >
-                    <Sparkles size={17} className="text-cyan-400 mb-2" />
+                    <Sparkles size={17} className="text-purple-400 mb-2" />
                     {item}
                   </button>
                 ))}
@@ -396,12 +390,16 @@ export default function App() {
                   className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {message.role === 'assistant' && (
-                    <div className="w-9 h-9 shrink-0 rounded-xl bg-blue-600 flex items-center justify-center">
+                    <div className="w-9 h-9 shrink-0 rounded-xl bg-purple-600 flex items-center justify-center">
                       <Bot size={20} />
                     </div>
                   )}
 
-                  <div className={`max-w-[85%] rounded-2xl p-4 whitespace-pre-wrap ${message.role === 'user' ? 'bg-blue-600' : 'bg-slate-900 border border-slate-800'}`}>
+                  <div className={`max-w-[85%] rounded-2xl p-4 whitespace-pre-wrap ${
+                    message.role === 'user'
+                      ? 'bg-purple-600'
+                      : 'bg-[#160d23] border border-purple-900/50'
+                  }`}>
                     {message.image && (
                       <img
                         src={message.image}
@@ -413,7 +411,7 @@ export default function App() {
                   </div>
 
                   {message.role === 'user' && (
-                    <div className="w-9 h-9 shrink-0 rounded-xl bg-slate-700 flex items-center justify-center">
+                    <div className="w-9 h-9 shrink-0 rounded-xl bg-purple-950 border border-purple-800 flex items-center justify-center">
                       <User size={20} />
                     </div>
                   )}
@@ -421,7 +419,7 @@ export default function App() {
               ))}
 
               {loading && (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-purple-300 animate-pulse">
                   HubAI is thinking...
                 </p>
               )}
@@ -429,7 +427,7 @@ export default function App() {
           )}
         </section>
 
-        <div className="p-4 border-t border-slate-800">
+        <div className="p-4 border-t border-purple-900/40 bg-[#0d0715]">
 
           {photo && (
             <div className="max-w-3xl mx-auto mb-3 flex items-center gap-3">
@@ -448,7 +446,7 @@ export default function App() {
             </div>
           )}
 
-          <div className="max-w-3xl mx-auto flex items-end gap-2 bg-slate-900 border border-slate-700 rounded-2xl p-2">
+          <div className="max-w-3xl mx-auto flex items-end gap-2 bg-[#170e24] border border-purple-800/50 rounded-2xl p-2 focus-within:border-purple-500 transition">
 
             <input
               ref={fileInput}
@@ -463,7 +461,7 @@ export default function App() {
               onClick={() => fileInput.current?.click()}
               disabled={loading}
               title="Take or choose a photo"
-              className="w-11 h-11 shrink-0 rounded-xl bg-slate-700 hover:bg-slate-600 flex items-center justify-center"
+              className="w-11 h-11 shrink-0 rounded-xl bg-purple-950 hover:bg-purple-900 flex items-center justify-center"
             >
               <Camera size={20} />
             </button>
@@ -479,14 +477,18 @@ export default function App() {
               }}
               placeholder="Message HubAI..."
               rows={1}
-              className="flex-1 min-w-0 bg-transparent outline-none resize-none p-3 text-white placeholder:text-slate-500"
+              className="flex-1 min-w-0 bg-transparent outline-none resize-none p-3 text-white placeholder:text-purple-300/40"
             />
 
             <button
               onClick={startListening}
               disabled={listening || loading}
               title="Speak to HubAI"
-              className={`w-11 h-11 shrink-0 rounded-xl flex items-center justify-center ${listening ? 'bg-red-600' : 'bg-slate-700 hover:bg-slate-600'}`}
+              className={`w-11 h-11 shrink-0 rounded-xl flex items-center justify-center ${
+                listening
+                  ? 'bg-red-600'
+                  : 'bg-purple-950 hover:bg-purple-900'
+              }`}
             >
               <Mic size={20} />
             </button>
@@ -494,7 +496,7 @@ export default function App() {
             <button
               onClick={() => setVoiceReply(!voiceReply)}
               title={voiceReply ? 'Turn voice off' : 'Turn voice on'}
-              className="w-11 h-11 shrink-0 rounded-xl bg-slate-700 hover:bg-slate-600 flex items-center justify-center"
+              className="w-11 h-11 shrink-0 rounded-xl bg-purple-950 hover:bg-purple-900 flex items-center justify-center"
             >
               {voiceReply ? <Volume2 size={20} /> : <VolumeX size={20} />}
             </button>
@@ -502,14 +504,14 @@ export default function App() {
             <button
               onClick={sendMessage}
               disabled={(!prompt.trim() && !photo) || loading}
-              className="w-11 h-11 shrink-0 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 flex items-center justify-center"
+              className="w-11 h-11 shrink-0 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 flex items-center justify-center shadow-lg shadow-purple-900/30"
             >
               <Send size={20} />
             </button>
 
           </div>
 
-          <p className="text-center text-xs text-slate-600 mt-3">
+          <p className="text-center text-xs text-purple-300/40 mt-3">
             HubAI uses Gemini for AI responses.
           </p>
         </div>
